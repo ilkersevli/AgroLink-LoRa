@@ -1,52 +1,52 @@
 # AgroLink LoRa (v1.0)
 
-ESP32-S3 ve Ebyte E22-400T30D LoRa modülleriyle çalışan kablosuz telemetri ve kontrol sistemi.
+Wireless telemetry and remote relay control system communicating point-to-point (Fixed Transmission) over Ebyte E22-400T30D LoRa modules.
 
-Sistem iki ana parçadan oluşuyor:
-1. **Gateway:** Wi-Fi üzerinden web arayüzü (`LittleFS`) ve HTTP uçları (`/api/telemetry`, `/api/command`) sunar, gelen istekleri LoRa üzerinden uzak düğüme iletir.
-2. **Uzak Düğüm:** Gelen komutlara göre röleyi açıp kapatır; toprak nemi, sıcaklık/bağıl nem (AHT10/AHT20 ham I2C okuma), hat basıncı ve encoder verilerini toplayıp SSD1306 OLED ekranda gösterir ve LoRa üzerinden yanıt döner.
+The system consists of two main units:
+- **Gateway:** Connects to Wi-Fi (or opens an access point at `192.168.4.1` if unavailable), serves a web interface (`LittleFS`) with HTTP endpoints (`/api/telemetry`, `/api/command`), and forwards incoming requests over LoRa to the remote node.
+- **Remote Node:** Switches the relay on or off upon `R1`/`R0` commands; reads soil moisture, temperature and relative humidity (raw I2C for AHT10/AHT20), line pressure, and encoder values; updates an SSD1306 OLED display; and responds in CSV format.
 
 ---
 
-## Bağlantılar (Yazı ile)
+## Wiring
 
-### 1. Ortak LoRa Hattı (Gateway ve Uzak Düğüm — E22-400T30D)
-- **VCC** -> `3.3V` (anten takılı olmadan enerji verilmemeli)
-- **GND** -> `GND` (ortak şase)
-- **M0** -> `D4` (`GPIO2`, normal mod için `LOW`)
-- **M1** -> `D3` (`GPIO0`, normal mod için `LOW`)
+### 1. Shared LoRa Link (Gateway and Remote Node — E22-400T30D)
+- **VCC** -> `3.3V` (do not power without an antenna attached)
+- **GND** -> `GND` (common ground)
+- **M0** -> `D4` (`GPIO2`, `LOW` for normal mode)
+- **M1** -> `D3` (`GPIO0`, `LOW` for normal mode)
 - **TXD** -> `D7` (`GPIO13`, `SoftwareSerial` RX)
 - **RXD** -> `D8` (`GPIO15`, `SoftwareSerial` TX)
-- **AUX** -> `D5` (`GPIO14`, modül hazır/boşta durumu)
+- **AUX** -> `D5` (`GPIO14`, module ready/busy status)
 
-### 2. Uzak Düğüme Özel Ek Bağlantılar
-- **Röle** -> `D0` (`GPIO16`)
-- **AHT10 / AHT20** -> `SDA = D2`, `SCL = D1` (ortak I2C hattı, 50 kHz)
-- **SSD1306 OLED (0x3C)** -> `SDA = D2`, `SCL = D1` (AHT10 ile aynı I2C hattına paralel)
-- **Toprak Nemi Sensörü** -> `A0`
-- **Encoder** -> Şu an bağlı değil (kodda `ENCODER_NOT_CONNECTED_TEST_MODE` aktif, sabit `%75`)
-- **Su Basıncı Sensörü** -> Şu an bağlı değil (kodda `PRESSURE_NOT_CONNECTED_TEST_MODE` aktif, sabit `5.0` bar)
+### 2. Additional Remote Node Connections
+- **Relay** -> `D0` (`GPIO16`)
+- **AHT10 / AHT20** -> `SDA = D2`, `SCL = D1` (shared I2C bus, 50 kHz)
+- **SSD1306 OLED (0x3C)** -> `SDA = D2`, `SCL = D1` (in parallel on the same I2C bus)
+- **Soil Moisture Sensor** -> `A0`
+- **Encoder** -> Not connected yet (`ENCODER_NOT_CONNECTED_TEST_MODE` enabled, fixed `75%`)
+- **Water Pressure Sensor** -> Not connected yet (`PRESSURE_NOT_CONNECTED_TEST_MODE` enabled, fixed `5.0` bar)
 
-> Not: `D3` ve `D4` boot pinleridir; açılış ve yükleme sırasında hattın durumuna dikkat edilmelidir. ESP32-S3 üzerinde derleme ve pin eşleştirmeleri (`D0..D8`, `A0` ve `SoftwareSerial` kullanımı) kart paketine göre kontrol edilmelidir.
-
----
-
-## Kurulum ve Çalıştırma
-
-1. **Kütüphaneler:**
-   - Gateway için: `ArduinoJson` (v6.x), `LittleFS`
-   - Uzak düğüm için: `Adafruit SSD1306`, `Adafruit GFX Library`, `Adafruit BusIO` (`SoftwareSerial` ve `Wire` çekirdek/uyumlu kütüphanelerle gelir)
-2. **LoRa RF Ayarları:** Her iki E22 modülü de Fixed Transmission modunda ve aynı kanal (`23`), Air Data Rate ve NetID değerlerinde ayarlanmış olmalıdır.
-   - Gateway -> Uzak Düğüm: `0x0002`, kanal `23`
-   - Uzak Düğüm -> Gateway: `0x0001`, kanal `23`
-3. **Web Arayüzü (Gateway):** `index.html`, `style.css` ve `script.js` dosyalarını `data/` klasörüne koyup dosya sistemi yükleme aracıyla karta aktarın.
-4. **Seri Port Testi (115200 baud):** Gateway üzerinden `TEST:merhaba` gönderildiğinde uzak düğüm gelen baytları `[RAW]` olarak loglar.
+> Note: `D3` and `D4` are strapping/boot pins; keep boot states in mind during reset and flashing. Verify pin mappings (`D0..D8`, `A0`) and `SoftwareSerial` behavior on ESP32-S3 according to your board package.
 
 ---
 
-## Haberleşme Protokolü
+## Setup and Usage
 
-Satır sonu (`\n`) ile biten metin paketleri kullanılır:
+1. **Libraries:**
+   - Gateway: `ArduinoJson` (v6.x), `LittleFS`
+   - Remote Node: `Adafruit SSD1306`, `Adafruit GFX Library`, `Adafruit BusIO` (`SoftwareSerial` and `Wire` come with the board/core libraries)
+2. **LoRa RF Settings:** Configure both E22 modules in Fixed Transmission mode with matching channel (`23`), Air Data Rate, and NetID.
+   - Gateway -> Remote Node: target address `0x0002`, channel `23`
+   - Remote Node -> Gateway: target address `0x0001`, channel `23`
+3. **Web Assets (Gateway):** Place `index.html`, `style.css`, and `script.js` inside `data/` and upload them to the filesystem.
+4. **Serial Debug (115200 baud):** Sending `TEST:merhaba` from the gateway logs incoming raw bytes as `[RAW]` on the remote node.
 
-- `G` -> Telemetri isteği; uzak düğüm `D,RL<0/1>,S<val>,T<val>,H<val>,PR<val>,EN<val>\n` formatında döner.
-- `R1` / `R0` -> Röleyi aç / kapat; uzak düğüm `A,RL<0/1>,S<val>,T<val>,H<val>,PR<val>,EN<val>\n` ile onay ve güncel durumu döner.
+---
+
+## Protocol
+
+Line-delimited (`\n`) ASCII packets:
+
+- `G` -> Request telemetry; remote node replies with `D,RL<0/1>,S<val>,T<val>,H<val>,PR<val>,EN<val>\n`.
+- `R1` / `R0` -> Turn relay on / off; remote node replies with `A,RL<0/1>,S<val>,T<val>,H<val>,PR<val>,EN<val>\n`.
