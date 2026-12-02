@@ -44,9 +44,34 @@ The system consists of two main units:
 
 ---
 
-## Protocol
+---
 
-Line-delimited (`\n`) ASCII packets:
+## Telemetry
 
-- `G` -> Request telemetry; remote node replies with `D,RL<0/1>,S<val>,T<val>,H<val>,PR<val>,EN<val>\n`.
-- `R1` / `R0` -> Turn relay on / off; remote node replies with `A,RL<0/1>,S<val>,T<val>,H<val>,PR<val>,EN<val>\n`.
+Telemetry is returned in comma-separated ASCII fields after the `D,` (on `G`) or `A,` (on `R1`/`R0`) prefix and terminated by `\n`:
+
+`D,RL<0|1>,S<pct>,T<degC>,H<pct>,PR<bar>,EN<pct>`
+
+### Fields and Details
+- **`RL` (Relay State):** `0` (OFF) or `1` (ON), reflecting the current output state (`relayState`).
+- **`S` (Soil Moisture, `%`):** Clamped to `0.0–100.0` (`1` decimal place). Calculated from raw ADC (`PIN_SOIL`) using `SOIL_RAW_DRY` (`800`) and `SOIL_RAW_WET` (`370`) when `SOIL_NOT_CONNECTED_TEST_MODE` is `false`; returns `99.0` when test mode is enabled.
+- **`T` (Temperature, `°C`):** Ambient temperature (`1` decimal place) read from AHT10/AHT20 (`0x38`) over I2C (`50 kHz`, up to `3` retries, range check `-40.0` to `85.0 °C`). Falls back to `T0.0` if all read attempts fail.
+- **`H` (Relative Humidity, `%`):** Ambient humidity (`1` decimal place) from the same AHT10/AHT20 I2C reading (range check `0.0` to `100.0 %`). Falls back to `H0.0` if reading fails.
+- **`PR` (Line Pressure, `bar`):** Formatted to `1` decimal place. Returns `PRESSURE_TEST_VALUE` (`5.0` bar) while `PRESSURE_NOT_CONNECTED_TEST_MODE` is `true`, or `0.0` when disabled without hardware implementation.
+- **`EN` (Encoder / Position, `%`):** Formatted as an integer (`0` decimals). Returns `ENCODER_TEST_VALUE` (`75%`) while `ENCODER_NOT_CONNECTED_TEST_MODE` is `true`, or `0` when disabled without hardware implementation.
+
+### Example Packet and Gateway JSON Output
+
+- **LoRa Reply:** `D,RL1,S45.0,T23.4,H55.0,PR5.0,EN75\n`
+- **Gateway `/api/telemetry` JSON:**
+  ```json
+  {
+    "ok": true,
+    "relay": 1,
+    "soil": 45.0,
+    "temp": 23.4,
+    "hum": 55.0,
+    "pressure": 5.0,
+    "encoder": 75.0,
+    "rssi": 0
+  }
