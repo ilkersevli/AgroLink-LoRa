@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LoRa E22 · Saha Kontrol Paneli</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="scanline-overlay"></div>
+
+<!-- ============ HEADER ============ -->
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">
+      <svg viewBox="0 0 40 40" class="signal-icon">
+        <circle cx="20" cy="20" r="3" fill="currentColor"/>
+        <path class="wave wave-1" d="M14 20a6 6 0 0 1 12 0" />
+        <path class="wave wave-2" d="M9 20a11 11 0 0 1 22 0" />
+        <path class="wave wave-3" d="M4 20a16 16 0 0 1 32 0" />
+      </svg>
+    </div>
+    <div class="brand-text">
+      <h1>LORA<span>E22</span></h1>
+      <p>400T30D Saha İzleme &amp; Röle Kontrolü</p>
+    </div>
+  </div>
+
+  <div class="status-cluster">
+    <label class="test-mode-toggle" id="testModeToggleWrap">
+      <input type="checkbox" id="testModeToggle">
+      <span>Test Modu</span>
+    </label>
+    <div class="status-chip" id="linkStatusChip">
+      <span class="dot" id="linkDot"></span>
+      <span id="linkStatusText">BAĞLANTI YOK</span>
+    </div>
+    <div class="status-metric">
+      <span class="metric-label">RSSI</span>
+      <span class="metric-value mono" id="rssiValue">— dBm</span>
+    </div>
+    <div class="status-metric">
+      <span class="metric-label">ADRES</span>
+      <span class="metric-value mono" id="deviceAddr">0x0001</span>
+    </div>
+    <div class="status-metric">
+      <span class="metric-label">SON PAKET</span>
+      <span class="metric-value mono" id="lastSeen">—</span>
+    </div>
+  </div>
+</header>
+
+<div class="test-mode-banner" id="testModeBanner">
+  ⚠ TEST MODU AKTİF — gösterilen tüm veriler ve ACK'ler simülasyondur, gerçek cihazdan gelmiyor
+</div>
+
+<main class="dashboard">
+
+  <!-- ============ RÖLE + ENCODER + BASINÇ KARTI ============ -->
+  <section class="card relay-card" id="relayCard">
+    <div class="card-head">
+      <h2>Röle · <span class="node-id">RELAY1</span></h2>
+      <span class="badge badge-io">DIJITAL ÇIKIŞ</span>
+    </div>
+
+    <div class="relay-body">
+      <button class="relay-switch" id="relayToggle" data-state="off" aria-pressed="false">
+        <span class="relay-switch-track">
+          <span class="relay-switch-thumb"></span>
+        </span>
+      </button>
+      <div class="relay-readout">
+        <span class="relay-state-label" id="relayStateLabel">KAPALI</span>
+        <span class="relay-sub" id="relayLastChange">Henüz komut gönderilmedi</span>
+      </div>
+    </div>
+
+    <div class="relay-footer">
+      <button class="btn-ghost" id="relayPulseBtn">3 sn. İMPULS GÖNDER</button>
+    </div>
+
+    <!-- Encoder + Basınç (röle kutusunun içinde) -->
+    <div class="relay-extra-row">
+      <div class="relay-extra-item">
+        <div class="relay-extra-head">
+          <span class="setting-name">Encoder</span>
+          <span class="node-id">ENC1</span>
+        </div>
+        <div class="sensor-value">
+          <span class="value mono" id="encoderValue">--</span>
+          <span class="unit">%</span>
+        </div>
+        <div class="sensor-bar"><div class="sensor-bar-fill accent-cool" id="encoderBar" style="width:0%"></div></div>
+      </div>
+
+      <div class="relay-extra-item">
+        <div class="relay-extra-head">
+          <span class="setting-name">Su Basıncı</span>
+          <span class="node-id">PRESS1</span>
+        </div>
+        <div class="sensor-value">
+          <span class="value mono" id="pressureValue">--</span>
+          <span class="unit">bar</span>
+        </div>
+        <div class="sensor-bar"><div class="sensor-bar-fill accent-warm" id="pressureBar" style="width:0%"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TELEMETRY REQUEST TOOLBAR ============ -->
+  <section class="card telemetry-toolbar">
+    <div class="telemetry-toolbar-info">
+      <span class="setting-name">Sensör Verisi</span>
+      <span class="setting-hint" id="lastRequestText">Henüz veri istenmedi</span>
+    </div>
+    <button class="btn-primary" id="requestDataBtn">Veri İste</button>
+  </section>
+
+  <!-- ============ SENSOR CARDS ============ -->
+  <section class="sensor-grid">
+
+    <article class="card sensor-card" data-sensor="SOIL1">
+      <div class="card-head">
+        <h2>Toprak Nemi</h2>
+        <span class="node-id">SOIL1</span>
+      </div>
+      <div class="sensor-value">
+        <span class="value mono" id="soilValue">--</span>
+        <span class="unit">%</span>
+      </div>
+      <div class="sensor-bar"><div class="sensor-bar-fill" id="soilBar" style="width:0%"></div></div>
+      <div class="sensor-meta">
+        <span>Min <b id="soilMin">--</b></span>
+        <span>Max <b id="soilMax">--</b></span>
+      </div>
+    </article>
+
+    <article class="card sensor-card" data-sensor="TEMP1">
+      <div class="card-head">
+        <h2>Ortam Sıcaklığı</h2>
+        <span class="node-id">TEMP1</span>
+      </div>
+      <div class="sensor-value">
+        <span class="value mono" id="tempValue">--</span>
+        <span class="unit">°C</span>
+      </div>
+      <div class="sensor-bar"><div class="sensor-bar-fill accent-warm" id="tempBar" style="width:0%"></div></div>
+      <div class="sensor-meta">
+        <span>Min <b id="tempMin">--</b></span>
+        <span>Max <b id="tempMax">--</b></span>
+      </div>
+    </article>
+
+    <article class="card sensor-card" data-sensor="HUM1">
+      <div class="card-head">
+        <h2>Ortam Nemi</h2>
+        <span class="node-id">HUM1</span>
+      </div>
+      <div class="sensor-value">
+        <span class="value mono" id="humValue">--</span>
+        <span class="unit">%</span>
+      </div>
+      <div class="sensor-bar"><div class="sensor-bar-fill accent-cool" id="humBar" style="width:0%"></div></div>
+      <div class="sensor-meta">
+        <span>Min <b id="humMin">--</b></span>
+        <span>Max <b id="humMax">--</b></span>
+      </div>
+    </article>
+
+  </section>
+
+  <!-- ============ LIVE LOG ============ -->
+  <section class="card log-card">
+    <div class="card-head">
+      <h2>Canlı Kayıt</h2>
+      <div class="log-actions">
+        <label class="autoscroll-toggle">
+          <input type="checkbox" id="autoScrollChk" checked>
+          <span>Otomatik kaydır</span>
+        </label>
+        <button class="btn-ghost btn-small" id="clearLogBtn">Temizle</button>
+      </div>
+    </div>
+    <div class="log-terminal" id="logTerminal"></div>
+  </section>
+
+</main>
+
+<script src="script.js"></script>
+</body>
+</html>
