@@ -75,4 +75,6 @@ Telemetry is returned in comma-separated ASCII fields after the `D,` (on `G`) or
     "encoder": 75.0,
     "rssi": 0
   }
+  
+### Gateway Web Site
 <img width="848" height="858" alt="image" src="https://github.com/user-attachments/assets/73576104-33d1-4c54-9771-5f2437d59e4f" />
